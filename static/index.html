@@ -11,7 +11,7 @@
   --bg:#0b0f14; --panel:#121820; --panel2:#171f29; --line:#243040;
   --ink:#e8eef5; --ink2:#9aabbd; --ink3:#5f7184;
   --s0:#e5534b; --s1:#e8913a; --s2:#d8c13f; --s3:#5fbf6a; --s4:#38b2ac;
-  --temp:#f0a35e; --feels:#f0a35e; --rain:#4a9eea; --wind:#9aabbd; --hl:#ffffff;
+  --temp:#f0a35e; --feels:#f0a35e; --rain:#4a9eea; --wind:#dbe4ee; --hl:#ffffff;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:2560px;height:720px;overflow:hidden;background:var(--bg);color:var(--ink);
@@ -66,7 +66,7 @@ body.dim{filter:brightness(.55)}
 
 /* ── Right side ──────────────────── */
 .main{display:grid;grid-template-rows:minmax(0,1fr) 240px;gap:14px;min-width:0;min-height:0;height:692px}
-.cards{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;
+.cards{display:flex;gap:40px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;
   -webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain}
 .cards.dragging{scroll-snap-type:none}
 .cards.dragging .card{pointer-events:none}
@@ -75,8 +75,14 @@ body.dim{filter:brightness(.55)}
 .cards.more-l{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 110px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 110px),transparent)}
 .cards.more-l.more-r{-webkit-mask-image:linear-gradient(to right,transparent,#000 110px,#000 calc(100% - 110px),transparent);mask-image:linear-gradient(to right,transparent,#000 110px,#000 calc(100% - 110px),transparent)}
 .cards::-webkit-scrollbar{display:none}
+/* one group per day: a header band as wide as that day's cards, then the cards */
+.dgrp{display:flex;flex-direction:column;flex:none;min-height:0;gap:8px}
+.dband{display:flex;align-items:baseline;gap:12px;padding:0 4px 6px;border-bottom:2px solid #2c3442;white-space:nowrap}
+.dband .dn{position:sticky;left:4px;font-size:16px;font-weight:600;text-transform:uppercase;letter-spacing:.09em;color:var(--ink)}
+.dband .dd{font-size:15px;color:var(--ink3)}
+.drow{display:flex;gap:14px;flex:1;min-height:0}
 .card{flex:0 0 404px;min-height:0;scroll-snap-align:start;background:var(--panel);border-radius:18px;
-  padding:16px 20px 14px;display:flex;flex-direction:column;border:2px solid transparent;
+  padding:12px 20px 12px;display:flex;flex-direction:column;border:2px solid transparent;
   transition:border-color .15s, background .15s}
 .card.sel{border-color:var(--hl);background:var(--panel2)}
 .card.sugg{border:2px dashed #2f4a3a;background:#101a16}
@@ -85,9 +91,10 @@ body.dim{filter:brightness(.55)}
 .card .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .card .day{font-size:15px;text-transform:uppercase;letter-spacing:.09em;color:var(--ink2);white-space:nowrap}
 .card .live{color:var(--s4);font-weight:600}
-.card .where{font-size:14px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card h2{font-size:25px;font-weight:600;margin-top:2px;line-height:1.15}
-.card .when{font-size:17px;color:var(--ink2);margin-top:2px}
+.card .where{color:var(--ink3)}
+.card .tags{font-size:14px;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.card h2{font-size:25px;font-weight:600;line-height:1.15}
+.card .when{font-size:17px;color:var(--ink2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .score-row{display:flex;align-items:center;gap:14px;margin-top:10px}
 .ring{width:64px;height:64px;flex:none}
 .score-txt .lbl{font-size:14px;color:var(--ink3);text-transform:uppercase;letter-spacing:.08em}
@@ -179,7 +186,7 @@ const COMPASS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW",
 const compass = d => d == null ? "—" : COMPASS[Math.round(((d % 360) / 22.5)) % 16];
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const r0 = v => v == null ? "—" : Math.round(v);
-const hourLbl = d => { const h = d.getHours(); return h === 0 ? "12a" : h === 12 ? "12p" : h < 12 ? h + "a" : (h - 12) + "p"; };
+const time24 = d => d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0");  // strip: 24-hour, "7:00", "13:47"
 
 // Minimal weather glyphs (sun / moon / cloud / rain / snow / storm / fog)
 function icon(code, day) {
@@ -245,9 +252,9 @@ function staleNote(d) {
 function cardHTML(c, opts = {}) {
   return `
     <article class="card ${c.suggested ? "sugg" : ""} ${SELECTED === c.id && !opts.modal ? "sel" : ""}" data-id="${esc(c.id)}">
-      <div class="top"><span class="day">${c.live ? '<span class="live">● Now</span>' : esc(c.day)}${c.suggested ? ' · <span class="tag">Suggested</span>' : ""}</span><span class="where">${esc(c.location)}</span></div>
-      <h2>${esc(c.title)}</h2>
-      <div class="when">${esc(c.when)}</div>
+      <div class="top"><h2>${esc(c.title)}</h2><span class="tags">${c.live ? '<span class="live">● Now</span>' : ""}${c.live && c.suggested ? " · " : ""}${c.suggested ? '<span class="tag">Suggested</span>' : ""}</span></div>
+      ${opts.modal ? `<div class="day">${esc(c.day)}</div>` : ""}
+      <div class="when">${esc(c.when)} · <span class="where">${esc(c.location)}</span></div>
       <div class="score-row">${ring(c.score)}
         <div class="score-txt"><div class="lbl">${esc(c.score_label)}</div><div class="verdict">${esc(c.verdict)}</div></div>
       </div>
@@ -262,7 +269,19 @@ function cardHTML(c, opts = {}) {
 function renderCards(d) {
   const el = document.getElementById("cards");
   if (!d.cards.length) { el.innerHTML = `<div class="empty">Nothing planned in the next week. Add plans or turn on suggestions at ${esc(d.planner_url || location.host + '/plan')}</div>`; return; }
-  el.innerHTML = d.cards.map(c => cardHTML(c)).join("");
+  // Group consecutive cards by date (they arrive sorted by start time)
+  const groups = [];
+  for (const c of d.cards) {
+    const key = c.date || c.start.slice(0, 10);
+    if (!groups.length || groups[groups.length - 1].key !== key) groups.push({key, day: c.day, cards: []});
+    groups[groups.length - 1].cards.push(c);
+  }
+  const short = k => new Date(k + "T12:00").toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"});
+  el.innerHTML = groups.map(g => `
+    <section class="dgrp">
+      <div class="dband"><span class="dn">${esc(g.day)}</span><span class="dd">${esc(short(g.key))}</span></div>
+      <div class="drow">${g.cards.map(c => cardHTML(c)).join("")}</div>
+    </section>`).join("");
   el.querySelectorAll(".card").forEach(card => card.addEventListener("click", () => {
     SELECTED = SELECTED === card.dataset.id ? null : card.dataset.id;
     el.querySelectorAll(".card").forEach(c => c.classList.toggle("sel", c.dataset.id === SELECTED));
@@ -309,11 +328,20 @@ function dragScroll(el, snapStep, onScroll) {
       const a = samples[0], b = samples[samples.length - 1];
       const v = (b.x - a.x) / Math.max(1, b.t - a.t);   // px per ms; negative = flick left
       if (snapStep) {
-        const step = snapStep();
-        let idx = Math.round(el.scrollLeft / step);
-        if (Math.abs(v) > 0.4) idx = v < 0 ? Math.ceil(el.scrollLeft / step) : Math.floor(el.scrollLeft / step);
+        // snapStep() gives either a fixed step in px or a list of stop positions
+        const st = snapStep();
+        const stops = Array.isArray(st) ? st : null;
+        const step = stops ? 1 : st;
+        const pos = stops ? (() => {                       // scroll position as a fractional stop index
+          const x = el.scrollLeft; let i = 0;
+          while (i < stops.length - 1 && stops[i + 1] <= x) i++;
+          return i + (i < stops.length - 1 ? (x - stops[i]) / Math.max(1, stops[i + 1] - stops[i]) : 0);
+        })() : el.scrollLeft / step;
+        let idx = Math.round(pos);
+        if (Math.abs(v) > 0.4) idx = v < 0 ? Math.ceil(pos) : Math.floor(pos);
         if (Math.abs(v) > 1.5) idx += v < 0 ? 1 : -1;      // hard flick: one more card
-        el.scrollTo({left: idx * step, behavior: "smooth"});
+        if (stops) idx = Math.max(0, Math.min(stops.length - 1, idx));
+        el.scrollTo({left: stops ? stops[idx] : idx * step, behavior: "smooth"});
       } else if (Math.abs(v) > 0.3) {
         el.scrollBy({left: -v * 350, behavior: "smooth"}); // glide after a flick
       }
@@ -333,7 +361,10 @@ function dragScroll(el, snapStep, onScroll) {
 }
 (function () {
   const cards = document.getElementById("cards");
-  dragScroll(cards, () => { const c = cards.querySelector(".card"); return c ? c.offsetWidth + 14 : 418; }, updateEdges);
+  dragScroll(cards, () => {
+    const x0 = cards.getBoundingClientRect().left - cards.scrollLeft;
+    return [...cards.querySelectorAll(".card")].map(c => c.getBoundingClientRect().left - x0);
+  }, updateEdges);
   dragScroll(document.getElementById("tlScroll"), null, tlScrolled);
   document.getElementById("tlNow").addEventListener("click", () => {
     if (SELECTED) { SELECTED = null; document.querySelectorAll(".card.sel").forEach(c => c.classList.remove("sel")); renderTimeline(DATA); }
@@ -544,7 +575,7 @@ function renderTimeline(d) {
       s += `<path d="${line}" fill="none" stroke="var(--s4)" stroke-width="2"/>`;
       for (const ev of tide.events) {
         const ex = xt(new Date(ev.t).getTime()); if (ex < nowIdx * cw || ex > W) continue;
-        const lbl = `${ev.type} ${hourLbl(new Date(ev.t)).replace(/([ap])$/, "")}${new Date(ev.t).toLocaleTimeString([], {minute: "2-digit"}) !== "00" ? ":" + new Date(ev.t).toLocaleTimeString([], {minute: "2-digit"}).padStart(2, "0") : ""}${hourLbl(new Date(ev.t)).slice(-1)}`;
+        const lbl = `${ev.type} ${time24(new Date(ev.t))}`;
         const ey = ev.type === "H" ? ty(thi) - 3 : ty(tlo) - 5;
         const lx = Math.max(ex, nowIdx * cw + 30);   // keep labels clear of the "Now" edge
         s += `<text x="${lx}" y="${ey}" text-anchor="middle" fill="var(--s4)" font-size="11" font-weight="600">${lbl}</text>`;
@@ -589,12 +620,12 @@ function renderTimeline(d) {
   tl.forEach((h, i) => {
     if (i % 2 || h.dir == null) return;
     const strong = (h.wind || 0) >= 15, col = strong ? "var(--s1)" : "var(--wind)";
-    s += `<g transform="translate(${x(i) - 13},${wY}) rotate(${h.dir + 180})"><path d="M0,-8 L5,5 L0,2 L-5,5 Z" fill="${col}"/></g>
-          <text x="${x(i) + 1}" y="${wY + 5}" fill="${col}" font-size="13">${r0(h.wind)}${h.gust - h.wind >= 8 ? "<tspan fill='var(--ink3)' font-size='11'>g" + r0(h.gust) + "</tspan>" : ""}</text>`;
+    s += `<g transform="translate(${x(i) - 13},${wY}) rotate(${h.dir + 180})"><path d="M0,-10 L6,6 L0,2.5 L-6,6 Z" fill="${col}"/></g>
+          <text x="${x(i) + 1}" y="${wY + 5}" fill="${col}" font-size="15" font-weight="600">${r0(h.wind)}${h.gust - h.wind >= 8 ? "<tspan fill='var(--ink2)' font-size='13' font-weight='500'> / " + r0(h.gust) + "</tspan>" : ""}</text>`;
   });
   // Hour labels
   tl.forEach((h, i) => { const dt = new Date(h.t);
-    if (i % 2 === 0) s += `<text x="${x(i)}" y="${hY + 4}" text-anchor="middle" fill="var(--ink3)" font-size="13">${hourLbl(dt)}</text>`; });
+    if (i % 2 === 0) s += `<text x="${x(i)}" y="${hY + 4}" text-anchor="middle" fill="var(--ink)" font-size="14" font-weight="500">${time24(dt)}</text>`; });
 
   svg.setAttribute("width", W); svg.setAttribute("height", H);
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
