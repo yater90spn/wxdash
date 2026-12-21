@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import threading
 import time
@@ -114,7 +115,7 @@ class ObsLog:
                 out[name] = rows
             ev = self.data["events"]
             before, after = [t for t in ev if t <= a], [t for t in ev if t > a]
-            out["events"] = [{"t": t, **ev[t]} for t in ([max(before)] if before else []) + sorted(after)[:2]]
+            out["events"] = [{"t": t, **ev[t]} for t in ([max(before)] if before else []) + sorted(after)[:max(2, sum(t <= b for t in after) + 1)]]
         return out
 
 
@@ -125,7 +126,34 @@ def _range(rows, key):
                                "first": v[0], "last": v[-1]}
 
 
-def summarize(readings, kind, place):
+def tide_stage(events, a, b):
+    """({"stage": "high to mid", "direction": "outgoing"}) for a session from a to b.
+
+    Works from the predicted highs and lows either side, so wind pushing the water level
+    up or down doesn't shift the stage. Low/high = bottom/top 30% of that tide's range,
+    the same split the dashboard's surf scoring uses.
+    """
+    ev = sorted((e for e in events or [] if e.get("type") in ("H", "L")), key=lambda e: e["t"])
+
+    def at(t):
+        for p, n in zip(ev, ev[1:]):
+            if p["t"] <= t <= n["t"] and p["type"] != n["type"]:
+                up = (1 - math.cos(math.pi * (t - p["t"]) / (n["t"] - p["t"]))) / 2
+                frac = up if n["type"] == "H" else 1 - up
+                return ("low" if frac < 0.3 else "high" if frac > 0.7 else "mid",
+                        "incoming" if n["type"] == "H" else "outgoing")
+        return None
+
+    edge = min(600, (b - a) // 4)        # a turn in the first or last few minutes doesn't count
+    # every 5 minutes, so a stage passed through mid-session isn't missed
+    seen = [x for x in map(at, [*range(a + edge, b - edge, 300), b - edge]) if x]
+    if not seen:
+        return {}
+    steps = lambda i: [x[i] for k, x in enumerate(seen) if k == 0 or seen[k - 1][i] != x[i]]
+    return {"stage": " to ".join(steps(0)), "direction": " then ".join(steps(1))}
+
+
+def summarize(readings, kind, place, start, end):
     """Condense the raw readings into the numbers worth comparing between sessions."""
     beach, air = readings["beach"], readings["air"]
     # Beach station for water sports, NWS station on land; the other fills any gap.
@@ -159,6 +187,8 @@ def summarize(readings, kind, place):
         elif len(ev) > 1:                # short session or single reading: go by the next high/low
             nxt = next((e for e in ev if e["t"] > readings["tide"][0]["t"]), None)
             tide["trend"] = None if not nxt else "rising" if nxt["type"] == "H" else "falling"
+        tide["direction"] = {"rising": "incoming", "falling": "outgoing"}.get(tide.get("trend"))
+        tide.update(tide_stage(ev, start, end))
     skies = [r["sky"] for r in air if r.get("sky")]
     rain = _range(air, "rain")
     return {
@@ -184,13 +214,16 @@ class Sessions:
 
     def all(self):
         with self._lock:
-            return sorted(self._read()["sessions"], key=lambda s: -s["start"])
+            rows = self._read()["sessions"]
+        for s in rows:       # from the saved readings, so older sessions get newer stats too
+            s["summary"] = summarize(s["readings"], s["activity"], s["place"], s["start"], s["end"])
+        return sorted(rows, key=lambda s: -s["start"])
 
     def _fill(self, s, now):
         old, new = s.get("readings", {}), self.obs.slice(s["start"], s["end"])
         # never trade saved readings for nothing if the log has lost them since
         s["readings"] = {k: rows or old.get(k, []) for k, rows in new.items()}
-        s["summary"] = summarize(s["readings"], s["activity"], s["place"])
+        s["summary"] = summarize(s["readings"], s["activity"], s["place"], s["start"], s["end"])
         s["settling"] = now < s["end"] + SETTLE_H * 3600
 
     def record(self, req, kinds, now=None):

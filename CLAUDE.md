@@ -93,9 +93,11 @@ Activity-aware hourly weather dashboard. Owner: Doug. Built in a claude.ai sessi
   `Sessions` copies a range into `data/sessions.json` (permanent, gitignored). Late readings are
   merged in for 3 h after a session ends (`settling`). A damaged sessions file raises instead
   of being overwritten.
+- Tide shows stage + direction in Doug's words ("High to mid, outgoing"), from the predicted
+  highs/lows (`tide_stage`); summaries are recomputed on read, so old sessions get new stats.
+- Doug recorded his first live session 2026-12-21.
 - Record from the dashboard ("● Record" pop-up, 15-min steps) or from `/log`. Places more than
   30 miles from home aren't offered, because the stations are local.
-- Checked with sample files in the real formats; not yet verified live from the Pi.
 
 ## Screen power
 - Dashboard buttons: the Pi's own browser (127.0.0.1, `KIOSK`) shows only Screen off; on phones

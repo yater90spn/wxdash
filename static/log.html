@@ -136,7 +136,9 @@ function stats(s) {
     w ? [w.kind, w.gust != null ? `gusts ${(w.gust * m).toFixed(0)}` : ""].filter(Boolean).join(", ") : ""]);
   if (water) {
     const ev = (s.readings.events || []).map(e => `${e.type === "H" ? "High" : "Low"} ${time(e.t)}`).slice(0, 2).join(", ");
-    out.push(["Tide", x.tide ? `${x.tide.trend ? x.tide.trend[0].toUpperCase() + x.tide.trend.slice(1) + " " : ""}${x.tide.first.toFixed(1)}${x.tide.first.toFixed(1) === x.tide.last.toFixed(1) ? "" : " to " + x.tide.last.toFixed(1)} ft` : "No reading", ev]);
+    const t = x.tide, ft = t && [...new Set([t.first.toFixed(1), t.last.toFixed(1)])].join(" to ") + " ft";
+    const how = t ? [t.stage, t.direction].filter(Boolean).join(", ") : "";
+    out.push(["Tide", !t ? "No reading" : how ? how[0].toUpperCase() + how.slice(1) : ft, [how ? ft : "", ev].filter(Boolean).join(", ")]);
     out.push(["Water", x.water ? `${x.water.avg.toFixed(0)}°F` : "No reading", ""]);
   }
   out.push(["Air", x.air ? `${span(x.air)}°F` : "No reading", x.feels ? `feels ${span(x.feels)}°` : ""]);
