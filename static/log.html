@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sessions</title>
+<meta name="theme-color" content="#0b0f14">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+:root{--bg:#0b0f14;--panel:#121820;--panel2:#171f29;--line:#243040;--field:#0e141b;
+  --ink:#e8eef5;--ink2:#9aabbd;--ink3:#7a8c9f;--accent:#4a9eea;--danger:#e5534b;--good:#5fbf6a}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 "Inter","Segoe UI","DejaVu Sans",system-ui,sans-serif;padding:24px 16px 100px}
+a{color:var(--accent);text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1000px;margin:0 auto}
+header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:30px;font-weight:600;letter-spacing:-.01em}
+h2{font-size:20px;font-weight:600}
+header nav{margin-left:auto;display:flex;gap:18px}
+.panel{background:var(--panel);border-radius:16px;padding:18px;margin-bottom:14px}
+.btn{background:var(--accent);color:#06121f;border:0;border-radius:10px;padding:10px 20px;font-weight:600;cursor:pointer;min-height:44px}
+.btn.ghost{background:transparent;color:var(--ink2);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--danger);border:1px solid #5a2a2a}
+.btn:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lbl{display:block;font-size:14px;color:var(--ink2);margin-bottom:6px}
+input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:44px;color-scheme:dark}
+textarea{min-height:96px;resize:vertical;display:block}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0}
+.form .wide{grid-column:1/-1}
+.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.help{color:var(--ink3);font-size:14px}
+.error{color:var(--danger);font-size:14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.chip{background:var(--field);border:1px solid var(--line);border-radius:999px;padding:6px 14px;min-height:40px;cursor:pointer}
+.chip.on{background:var(--ink);color:var(--bg);font-weight:600}
+/* one session */
+.s .top{display:flex;gap:12px;align-items:flex-start}
+.s .title{flex:1;min-width:0}
+.s .title .sub{color:var(--ink2);font-size:15px}
+.pick{display:flex;align-items:center;gap:8px;color:var(--ink2);font-size:14px;min-height:44px;cursor:pointer}
+.pick input{width:22px;min-height:22px;height:22px;accent-color:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 18px;margin:14px 0}
+.stats dt{font-size:13px;color:var(--ink3)}
+.stats dd{font-size:18px;font-weight:600;line-height:1.3}
+.stats dd small{display:block;font-size:14px;font-weight:400;color:var(--ink2)}
+.notes{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.settle{color:var(--ink3);font-size:14px;margin-bottom:10px}
+details{margin-top:12px}
+summary{cursor:pointer;color:var(--accent);min-height:32px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:14px;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 12px 7px 0;border-top:1px solid var(--line);white-space:nowrap;vertical-align:top}
+thead th{border-top:0;color:var(--ink3);font-weight:500}
+h3{font-size:14px;font-weight:600;color:var(--ink2);margin:14px 0 2px}
+.empty{text-align:center;color:var(--ink2);padding:36px 18px}
+/* compare */
+.cmp{table-layout:fixed}
+.cmp td,.cmp th{font-size:15px;width:170px;white-space:normal;overflow-wrap:break-word}
+.cmp thead th{color:var(--ink2)}
+.cmp tbody th{color:var(--ink3);font-weight:500;position:sticky;left:0;background:var(--panel)}
+.cmp tr>:first-child{width:76px}
+.cmp td small{display:block;color:var(--ink2)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--panel2);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:12px;justify-content:center;align-items:center}
+@media (max-width:640px){.stats{grid-template-columns:1fr 1fr}.form .full{grid-column:1/-1}
+  .cmp td,.cmp th{font-size:14px;width:118px}.cmp tr>:first-child{width:66px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Sessions</h1><nav><a href="/plan">Planner</a><a href="/">Dashboard</a></nav></header>
+
+  <section class="panel" id="recPanel">
+    <button class="btn" type="button" id="recOpen">Record a session</button>
+    <form id="recForm" hidden>
+      <h2>Record a session</h2>
+      <p class="help" id="recHelp"></p>
+      <div class="form">
+        <div class="full"><label class="lbl" for="act">Activity</label><select id="act"></select></div>
+        <div class="full"><label class="lbl" for="place">Place</label><select id="place"></select></div>
+        <div class="wide"><label class="lbl" for="day">Day</label><select id="day"></select></div>
+        <div><label class="lbl" for="t1">Started</label><input type="time" id="t1" required></div>
+        <div><label class="lbl" for="t2">Finished</label><input type="time" id="t2" required></div>
+        <div class="wide"><label class="lbl" for="notes">Notes (optional)</label><textarea id="notes" maxlength="4000" placeholder="How was it? Board, crowd, what worked"></textarea></div>
+      </div>
+      <div class="actions"><button class="btn" id="recSave">Record</button>
+        <button class="btn ghost" type="button" id="recCancel">Cancel</button><span class="error" id="recErr" role="alert"></span></div>
+    </form>
+  </section>
+
+  <div class="error" id="err" role="alert"></div>
+  <section class="panel" id="cmp" hidden></section>
+  <div class="chips" id="filter"></div>
+  <div id="list"></div>
+  <p class="help" id="foot"></p>
+</div>
+<div class="bar" id="bar" hidden><span id="barN"></span><button class="btn" type="button" id="barGo">Compare</button><button class="btn ghost" type="button" id="barClear">Clear</button></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const COMPASS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+const compass = d => d == null ? "" : COMPASS[Math.round((d % 360) / 22.5) % 16];
+const time = t => new Date(t * 1000).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"});
+const date = t => new Date(t * 1000).toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric", year: "numeric"});
+let D = null, FILTER = "", EDIT = null;
+const PICKED = new Set(), OPENED = new Set();
+
+async function api(method, url, data) {
+  let r;
+  try { r = await fetch(url, {method, cache: "no-store", headers: {"Content-Type": "application/json"}, body: data ? JSON.stringify(data) : undefined}); }
+  catch (e) { throw new Error("Can't reach the weather Pi. Are you on your home network?"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+const label = k => (D.options.activities.find(a => a.kind === k) || {}).label || k;
+
+// ---------- formatting: each stat is [name, main text, small text] ----------
+const span = (r, dp = 0) => { const a = r.min.toFixed(dp), b = r.max.toFixed(dp); return a === b ? a : `${a}–${b}`; };
+function stats(s) {
+  const x = s.summary, out = [], kt = s.activity === "sailing", m = kt ? 1 / 1.15078 : 1, u = kt ? "kt" : "mph";
+  const scale = r => ({min: r.min * m, max: r.max * m});
+  const water = ["surf", "sailing"].includes(s.activity);
+  if (water) {
+    out.push(["Waves (buoy)", x.waves ? `${span(x.waves, 1)} ft` : "No reading", ""]);
+    out.push(["Swell", x.swell ? `${span(x.swell, 1)} ft` : x.period ? `${span(x.period)} sec` : "No reading",
+      [x.swell_dir, x.swell && x.period ? `${span(x.period)} sec` : ""].filter(Boolean).join(", ")]);
+  }
+  const w = x.wind;
+  out.push(["Wind", w ? `${w.compass || ""} ${span(scale(w))} ${u}` : "No reading",
+    w ? [w.kind, w.gust != null ? `gusts ${(w.gust * m).toFixed(0)}` : ""].filter(Boolean).join(", ") : ""]);
+  if (water) {
+    const ev = (s.readings.events || []).map(e => `${e.type === "H" ? "High" : "Low"} ${time(e.t)}`).slice(0, 2).join(", ");
+    out.push(["Tide", x.tide ? `${x.tide.trend ? x.tide.trend[0].toUpperCase() + x.tide.trend.slice(1) + " " : ""}${x.tide.first.toFixed(1)}${x.tide.first.toFixed(1) === x.tide.last.toFixed(1) ? "" : " to " + x.tide.last.toFixed(1)} ft` : "No reading", ev]);
+    out.push(["Water", x.water ? `${x.water.avg.toFixed(0)}°F` : "No reading", ""]);
+  }
+  out.push(["Air", x.air ? `${span(x.air)}°F` : "No reading", x.feels ? `feels ${span(x.feels)}°` : ""]);
+  out.push(["Sky", x.sky || "No reading", ""]);
+  out.push(["Rain", x.rain == null ? "None reported" : x.rain > 0 ? `${x.rain.toFixed(2)} in/hr` : "None", ""]);
+  return out;
+}
+
+function readings(s) {
+  const f = (v, dp = 0) => v == null ? "" : v.toFixed(dp);
+  const table = (title, rows, cols) => rows.length ? `<h3>${title}${rows[0].nearest ? " (nearest reading, outside the session)" : ""}</h3><div class="scroll"><table>
+    <thead><tr><th>Time</th>${cols.map(c => `<th>${c[0]}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(r => `<tr><td>${time(r.t)}</td>${cols.map(c => `<td>${esc(c[1](r))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : "";
+  const R = s.readings, wind = [["Wind mph", r => `${compass(r.dir)} ${f(r.wind)}`], ["Gust", r => f(r.gust)], ["Air °F", r => f(r.air)]];
+  return table("Wave buoy", R.buoy, [["Waves ft", r => f(r.wave, 1)], ["Swell ft", r => f(r.swell, 1)], ["Period sec", r => f(r.swell_period ?? r.period)], ["From", r => compass(r.swell_dir ?? r.wave_dir)]])
+    + table("Sandy Hook station", R.beach, [...wind, ["Water °F", r => f(r.water)]])
+    + table("Tide, measured", R.tide, [["Level ft", r => f(r.level, 1)]])
+    + table("Weather station", R.air, [...wind, ["Sky", r => r.sky || ""], ["Rain in", r => f(r.rain, 2)]]);
+}
+
+function card(s) {
+  return `<article class="panel s" data-id="${s.id}">
+    <div class="top"><div class="title"><h2>${esc(date(s.start))}, ${time(s.start)} to ${time(s.end)}</h2>
+      <div class="sub">${esc(label(s.activity))} at ${esc(s.place.name || s.location)}</div></div>
+      <label class="pick"><input type="checkbox" data-pick ${PICKED.has(s.id) ? "checked" : ""}> Compare</label></div>
+    <dl class="stats">${stats(s).map(([n, v, sub]) => `<div><dt>${n}</dt><dd>${esc(v)}${sub ? `<small>${esc(sub)}</small>` : ""}</dd></div>`).join("")}</dl>
+    ${s.settling ? `<p class="settle">Some stations report late, so this may fill in over the next few hours.</p>` : ""}
+    ${EDIT === s.id ? `<label class="lbl" for="ed">Notes</label><textarea id="ed" maxlength="4000">${esc(s.notes)}</textarea>
+      <div class="actions" style="margin-top:10px"><button class="btn" data-save>Save notes</button><button class="btn ghost" data-cancel>Cancel</button></div>`
+    : `${s.notes ? `<div class="notes">${esc(s.notes)}</div>` : ""}
+      <div class="actions"><button class="btn ghost" data-edit>${s.notes ? "Edit notes" : "Add notes"}</button><button class="btn danger" data-del>Delete</button></div>`}
+    <details ${OPENED.has(s.id) ? "open" : ""}><summary>All readings</summary>${readings(s)}</details>
+  </article>`;
+}
+
+function render() {
+  const kinds = [...new Set(D.sessions.map(s => s.activity))];
+  if (!kinds.includes(FILTER)) FILTER = "";
+  $("#filter").innerHTML = kinds.length < 2 ? "" : ["", ...kinds].map(k => `<button type="button" class="chip ${k === FILTER ? "on" : ""}" aria-pressed="${k === FILTER}" data-k="${k}">${k ? esc(label(k)) : "All"}</button>`).join("");
+  const rows = D.sessions.filter(s => !FILTER || s.activity === FILTER);
+  $("#list").innerHTML = rows.map(card).join("") || `<div class="panel empty">No sessions yet. After your next one, record it here or on the dashboard within ${D.options.window_hours} hours.</div>`;
+  $("#foot").textContent = "Waves are measured at the New York Harbor buoy, about 15 miles offshore, so size at the beach will differ. Wind and water for surfing and sailing come from the Sandy Hook station.";
+  const errs = Object.keys(D.errors || {});
+  $("#err").textContent = errs.length ? `Not updating right now: ${errs.map(e => ({beach: "Sandy Hook station", buoy: "wave buoy", air: "weather station", tide: "tide gauge", events: "high/low tide times"}[e])).join(", ")}.` : "";
+  bar();
+}
+function bar() { $("#bar").hidden = !PICKED.size; $("#barN").textContent = `${PICKED.size} selected`; $("#barGo").disabled = PICKED.size < 2; }
+function compare() {
+  const rows = D.sessions.filter(s => PICKED.has(s.id)), st = rows.map(s => new Map(stats(s).map(([n, ...v]) => [n, v])));
+  const names = [...new Set(st.flatMap(m => [...m.keys()]))];
+  $("#cmp").innerHTML = `<div class="top actions" style="justify-content:space-between"><h2>Compare</h2><button class="btn ghost" type="button" id="cmpX">Close</button></div>
+    <div class="scroll"><table class="cmp"><thead><tr><th></th>${rows.map(s => `<th>${esc(date(s.start))}<br>${time(s.start)} to ${time(s.end)}<br>${esc(label(s.activity))}, ${esc(s.place.name || s.location)}</th>`).join("")}</tr></thead>
+    <tbody>${names.map(n => `<tr><th>${n}</th>${st.map(m => { const v = m.get(n); return `<td>${v ? esc(v[0]) + (v[1] ? `<small>${esc(v[1])}</small>` : "") : ""}</td>`; }).join("")}</tr>`).join("")}
+    <tr><th>Notes</th>${rows.map(s => `<td style="white-space:pre-wrap">${esc(s.notes)}</td>`).join("")}</tr></tbody></table></div>`;
+  $("#cmp").hidden = false; $("#cmpX").onclick = () => $("#cmp").hidden = true;
+  $("#cmp").scrollIntoView({behavior: "smooth"});
+}
+
+// ---------- record form ----------
+const hhmm = d => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function openForm() {
+  const o = D.options, q = 15 * 60000, end = new Date(Math.floor(Date.now() / q) * q), start = new Date(end - 4 * q);
+  $("#act").innerHTML = o.activities.map(a => `<option value="${a.kind}">${esc(a.label)}</option>`).join("");
+  $("#place").innerHTML = o.places.map(p => `<option value="${esc(p.key)}">${esc(p.name)}</option>`).join("");
+  const setPlace = () => $("#place").value = o.activities.find(a => a.kind === $("#act").value).location;
+  $("#act").onchange = setPlace; setPlace();
+  const days = [];
+  for (let i = 0; i <= Math.ceil(o.window_hours / 24); i++) { const d = new Date(); d.setDate(d.getDate() - i);
+    days.push(`<option value="${ymd(d)}">${i === 0 ? "Today" : i === 1 ? "Yesterday" : d.toLocaleDateString("en-US", {weekday: "long"})}, ${d.toLocaleDateString("en-US", {month: "short", day: "numeric"})}</option>`); }
+  $("#day").innerHTML = days.join(""); $("#day").value = ymd(start);
+  $("#t1").value = hhmm(start); $("#t2").value = hhmm(end); $("#notes").value = ""; $("#recErr").textContent = "";
+  $("#recHelp").textContent = `Saves the measured conditions for that time. You have ${o.window_hours} hours after a session to record it.`;
+  $("#recForm").hidden = false; $("#recOpen").hidden = true;
+}
+function closeForm() { $("#recForm").hidden = true; $("#recOpen").hidden = false; if (location.hash) history.replaceState(null, "", "/log"); }
+$("#recOpen").onclick = openForm; $("#recCancel").onclick = closeForm;
+$("#recForm").onsubmit = async e => {
+  e.preventDefault();
+  const a = new Date(`${$("#day").value}T${$("#t1").value}`), b = new Date(`${$("#day").value}T${$("#t2").value}`);
+  if (b <= a) b.setDate(b.getDate() + 1);            // finished after midnight
+  $("#recSave").disabled = true; $("#recErr").textContent = "";
+  try {
+    await api("POST", "/api/sessions", {activity: $("#act").value, location: $("#place").value, start: a.toISOString(), end: b.toISOString(), notes: $("#notes").value});
+    closeForm(); await load();
+  } catch (ex) { $("#recErr").textContent = ex.message; }
+  $("#recSave").disabled = false;
+};
+
+$("#filter").onclick = e => { const b = e.target.closest("[data-k]"); if (b) { FILTER = b.dataset.k; render(); } };
+$("#list").onclick = async e => {
+  const id = (e.target.closest(".s") || {dataset: {}}).dataset.id, s = D.sessions.find(x => x.id === id); if (!s) return;
+  const hit = k => e.target.closest(`[data-${k}]`);
+  try {
+    if (hit("pick")) { e.target.checked ? PICKED.add(id) : PICKED.delete(id); bar(); }
+    else if (hit("edit")) { EDIT = id; render(); $("#ed").focus(); }
+    else if (hit("cancel")) { EDIT = null; render(); }
+    else if (hit("save")) { const n = $("#ed").value; await api("PUT", `/api/sessions/${id}`, {notes: n}); EDIT = null; await load(); }
+    else if (hit("del") && confirm("Delete this session? Its data can't be brought back.")) { await api("DELETE", `/api/sessions/${id}`); PICKED.delete(id); $("#cmp").hidden = true; await load(); }
+  } catch (ex) { alert(ex.message); }
+};
+$("#list").addEventListener("toggle", e => { const id = e.target.closest(".s").dataset.id; e.target.open ? OPENED.add(id) : OPENED.delete(id); }, true);
+$("#barGo").onclick = compare; $("#barClear").onclick = () => { PICKED.clear(); $("#cmp").hidden = true; render(); };
+
+async function load() { D = await api("GET", "/api/sessions"); render(); }
+load().then(() => { if (location.hash === "#record") openForm(); }).catch(e => $("#err").textContent = e.message);
+</script>
+</body>
+</html>

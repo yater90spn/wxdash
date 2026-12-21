@@ -39,7 +39,22 @@ body.dim{filter:brightness(.55)}
 .qbtn{flex:1 1 0;min-width:72px;min-height:54px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
   border-radius:14px;font-family:inherit;font-weight:600;font-size:19px;line-height:1;cursor:pointer}
 .qbtn:active{background:var(--line)}
-.pwr{align-self:stretch;background:transparent;border:1px solid var(--line);color:var(--ink3);border-radius:999px;padding:9px 18px;font-family:inherit;font-weight:500;font-size:15px;line-height:1;cursor:pointer}
+.btnrow{display:flex;gap:10px}
+.pwr{flex:1 1 0;white-space:nowrap;background:transparent;border:1px solid var(--line);color:var(--ink2);border-radius:999px;padding:0 6px;min-height:44px;font-family:inherit;font-weight:500;font-size:16px;line-height:1;cursor:pointer}
+.pwr:active{background:var(--line)}
+.pwr.hot{background:var(--s3);border-color:var(--s3);color:#06121f;font-weight:700}
+.pwr .dot{color:var(--s0)}
+.links{font-size:16px} .links a{color:#4a9eea;text-decoration:none;margin-right:18px}
+/* record-a-session pop-up */
+.sched.rec{width:940px}
+.rec .stepper button{width:84px;font-size:19px}
+.rec .stepper .val{min-width:210px}
+.rec .foot{display:flex;align-items:center;gap:14px;margin-top:26px}
+.rec .foot .close{margin:0;align-self:auto}
+.rec .go{min-height:54px;padding:0 30px;border-radius:12px;border:0;background:var(--s3);color:#06121f;font-family:inherit;font-weight:700;font-size:20px;cursor:pointer}
+.rec .go:disabled{opacity:.5}
+.rec .msg{font-size:18px;color:var(--ink2);flex:1}
+.rec .msg.bad{color:var(--s1)}
 
 /* quick-check pop-up */
 .modal{position:fixed;inset:0;background:rgba(3,6,10,.72);display:flex;align-items:center;justify-content:center;z-index:50}
@@ -177,7 +192,25 @@ body.dim{filter:brightness(.55)}
     <div class="mcard" id="mCard"></div>
   </div>
 </div>
+<div class="modal" id="recModal" hidden>
+  <div class="sheet"><div class="sched rec">
+    <h2>Record a session</h2>
+    <div class="sub" id="recSub"></div>
+    <div class="lbl">Activity</div><div class="chips" id="recActs"></div>
+    <div class="lbl">Place</div><div class="chips" id="recPlaces"></div>
+    <div class="lbl">Started</div>
+    <div class="stepper" data-end="start"><button type="button" data-d="-60">−1 h</button><button type="button" data-d="-15">−15</button>
+      <span class="val" id="recStart"></span><button type="button" data-d="15">+15</button><button type="button" data-d="60">+1 h</button></div>
+    <div class="lbl">Finished</div>
+    <div class="stepper" data-end="end"><button type="button" data-d="-60">−1 h</button><button type="button" data-d="-15">−15</button>
+      <span class="val" id="recEnd"></span><button type="button" data-d="15">+15</button><button type="button" data-d="60">+1 h</button></div>
+    <div class="foot"><button class="go" type="button" id="recGo">Record</button>
+      <button class="close" type="button" id="recClose">Close</button><span class="msg" id="recMsg"></span></div>
+  </div></div>
+</div>
 <script>
+// The Pi's own browser opens 127.0.0.1 (deploy/kiosk.sh); phones and computers use the hostname.
+const KIOSK = ["127.0.0.1", "localhost"].includes(location.hostname);
 const REFRESH_MS = 5 * 60 * 1000;
 let DATA = null, SELECTED = null;
 
@@ -236,7 +269,12 @@ function renderNow(d) {
     <div class="meta">${staleNote(d)} · Open-Meteo (HRRR / NBM / GFS)${errs}<div class="warn" id="offline"></div></div>
     <div class="quick">
       ${(d.quick || []).length ? `<div class="qbtns">${d.quick.map(q => `<button class="qbtn" type="button" data-kind="${esc(q.kind)}">${esc(q.label)}</button>`).join("")}</div>` : ""}
-      <button class="pwr" id="pwrBtn" type="button">⏻ Screen off</button>
+      <div class="btnrow">
+        <button class="pwr" id="recBtn" type="button"><span class="dot">●</span> Record</button>
+        ${KIOSK ? "" : `<button class="pwr" id="pwrOn" type="button">Screen on</button>`}
+        <button class="pwr" id="pwrBtn" type="button">${KIOSK ? "⏻ " : ""}Screen off</button>
+      </div>
+      ${KIOSK ? "" : `<div class="links"><a href="/plan">Planner</a><a href="/log">Sessions</a></div>`}
     </div>`;
   document.querySelectorAll(".qbtn").forEach(b => b.onclick = e => { e.stopPropagation(); openCheck(b.dataset.kind); });
 }
@@ -453,6 +491,68 @@ function openCheck(kind) {
   };
 })();
 
+// ---------- record a session ----------
+// Saves the measured conditions for a time range in the last day; notes are added on /log.
+const REC = {open: false, opt: null, act: null, place: null, start: 0, end: 0, timer: null};
+const MIN = 60000;
+const recTime = t => new Date(t).toLocaleString("en-US", {weekday: "short", hour: "numeric", minute: "2-digit"}).replace(",", "");
+function renderRec() {
+  const chip = (on, k, label) => `<button type="button" class="chip ${on ? "on" : ""}" data-k="${esc(k)}">${esc(label)}</button>`;
+  document.getElementById("recActs").innerHTML = REC.opt.activities.map(a => chip(a.kind === REC.act, a.kind, a.label)).join("");
+  document.getElementById("recPlaces").innerHTML = REC.opt.places.map(p => chip(p.key === REC.place, p.key, p.name)).join("");
+  document.getElementById("recStart").textContent = recTime(REC.start);
+  document.getElementById("recEnd").textContent = recTime(REC.end);
+  document.getElementById("recSub").textContent = `Saves the measured conditions. You have ${REC.opt.window_hours} hours after a session to record it.`;
+}
+function recSay(msg, bad) { const m = document.getElementById("recMsg"); m.textContent = msg; m.classList.toggle("bad", !!bad); }
+function closeRec() { document.getElementById("recModal").hidden = true; REC.open = false; clearTimeout(REC.timer); }
+function pokeRec() { clearTimeout(REC.timer); REC.timer = setTimeout(closeRec, 120000); }
+function recAct(kind) { REC.act = kind; REC.place = REC.opt.activities.find(a => a.kind === kind).location;
+  if (!REC.opt.places.some(p => p.key === REC.place)) REC.place = REC.opt.places[0].key; }
+async function openRec() {
+  if (!KIOSK) { location.href = "/log#record"; return; }
+  try {
+    const r = await fetch("/api/sessions/options", {cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
+    REC.opt = await r.json();
+  } catch (e) { console.error(e); return; }
+  REC.end = Math.floor(Date.now() / (15 * MIN)) * 15 * MIN; REC.start = REC.end - 60 * MIN;
+  recAct(REC.opt.activities[0].kind); recSay(""); renderRec();
+  document.getElementById("recGo").disabled = false;
+  document.getElementById("recModal").hidden = false; REC.open = true; pokeRec();
+}
+(function () {
+  const m = document.getElementById("recModal");
+  m.addEventListener("pointerdown", pokeRec);
+  m.addEventListener("click", e => {
+    if (e.target === m) return closeRec();
+    const chip = e.target.closest(".chip"), step = e.target.closest("[data-d]");
+    if (chip) { chip.parentNode.id === "recActs" ? recAct(chip.dataset.k) : REC.place = chip.dataset.k; }
+    else if (step) {
+      const by = +step.dataset.d * MIN, last = Math.floor(Date.now() / (15 * MIN)) * 15 * MIN;
+      const first = last - REC.opt.window_hours * 60 * MIN;
+      if (step.parentNode.dataset.end === "start") {      // moving the start keeps the length
+        const len = REC.end - REC.start;
+        REC.start = Math.min(last - 15 * MIN, Math.max(first, REC.start + by));
+        REC.end = Math.min(last, REC.start + len);
+      } else REC.end = Math.min(last, REC.start + 12 * 60 * MIN, Math.max(REC.start + 15 * MIN, REC.end + by));
+    } else return;
+    recSay(""); document.getElementById("recGo").disabled = false; renderRec();
+  });
+  document.getElementById("recClose").onclick = closeRec;
+  document.getElementById("recGo").onclick = async e => {
+    e.stopPropagation();
+    const go = document.getElementById("recGo"); go.disabled = true; recSay("Saving…");
+    try {
+      const r = await fetch("/api/sessions", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({activity: REC.act, location: REC.place, start: new Date(REC.start).toISOString(), end: new Date(REC.end).toISOString()})});
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      recSay(`Saved. Add notes at ${(DATA.planner_url || "").replace("/plan", "/log")}`);   // stays disabled so it isn't saved twice
+    } catch (ex) { recSay(ex.message || "Couldn't save it", true); go.disabled = false; }
+  };
+})();
+
 let TL = null;   // geometry of the rendered strip, for scrolling and the day label
 
 const nowX = () => TL ? TL.nowIdx * TL.cw : 0;   // scroll position that puts "now" at the left edge
@@ -638,7 +738,11 @@ function renderTimeline(d) {
 
 function render(d) {
   DATA = d; renderNow(d); renderCards(d); renderTimeline(d); dimCheck(d);
-  document.getElementById("pwrBtn").onclick = e => { e.stopPropagation(); screenOff(); };
+  document.getElementById("recBtn").onclick = e => { e.stopPropagation(); openRec(); };
+  document.getElementById("pwrBtn").onclick = e => { e.stopPropagation(); screenPower(false); };
+  const on = document.getElementById("pwrOn");
+  if (on) on.onclick = e => { e.stopPropagation(); screenPower(true); };
+  showPower(d.display && d.display.power ? d.display.power.on : true);
 }
 
 // ---------- screen power ----------
@@ -646,6 +750,8 @@ function render(d) {
 // Corsair from standby). During the day the page dims the backlight over HDMI after
 // a few idle minutes; the monitor stays awake, so the first tap restores it (and is
 // swallowed so it doesn't also select a card).
+// Only the Pi's own browser does this: a phone left on this page shouldn't dim the
+// screen, and a tap on the phone should do what it says rather than wake the panel.
 let DIMMED = false, LAST_INPUT = Date.now(), SWALLOW_UNTIL = 0;
 async function brightness(level) {
   try {
@@ -655,6 +761,7 @@ async function brightness(level) {
   } catch (e) { console.error(e); return false; }
 }
 document.addEventListener("pointerdown", e => {
+  if (!KIOSK) return;
   LAST_INPUT = Date.now();
   if (DIMMED || Date.now() < SWALLOW_UNTIL) {
     e.stopPropagation(); e.preventDefault();
@@ -664,7 +771,7 @@ document.addEventListener("pointerdown", e => {
 document.addEventListener("click", e => { if (Date.now() < SWALLOW_UNTIL) { e.stopPropagation(); e.preventDefault(); } }, true);
 setInterval(async () => {
   const cfg = DATA && DATA.display; if (!cfg || !cfg.power || !cfg.power.dim_available) return;
-  if (Q.kind) return;   // quick-check pop-up is open
+  if (!KIOSK || Q.kind || REC.open) return;   // not on phones, or while a pop-up is open
   if (!DIMMED && cfg.dim_after > 0 && Date.now() - LAST_INPUT > cfg.dim_after * 60000) {
     if (await brightness("dim")) DIMMED = true;
   }
@@ -673,11 +780,19 @@ function syncDim(serverDimmed) {   // brightness changed elsewhere (planner, sch
   if (DIMMED && !serverDimmed) LAST_INPUT = Date.now();
   DIMMED = serverDimmed;
 }
-async function screenOff() {
+async function screenPower(on) {
+  const warn = document.getElementById("offline");
   try {
-    await fetch("/api/display/power", {method: "POST", headers: {"Content-Type": "application/json"},
-                                       body: JSON.stringify({on: false})});
-  } catch (e) { console.error(e); }
+    const r = await fetch("/api/display/power", {method: "POST", headers: {"Content-Type": "application/json"},
+                                                 body: JSON.stringify({on})});
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    warn.textContent = ""; showPower(on);
+  } catch (e) { warn.textContent = `⚠ ${e.message || "Couldn't reach the server"}`; }
+}
+function showPower(isOn) {   // while the screen is off, make "Screen on" stand out
+  const b = document.getElementById("pwrOn");
+  if (b) b.classList.toggle("hot", !isOn);
 }
 
 function dimCheck(d) {
@@ -715,6 +830,7 @@ setInterval(async () => {
     else if (j.version !== BOOT_VERSION) location.reload();
     else if (j.plans_rev !== PLANS_REV) { PLANS_REV = j.plans_rev; load(); }  // a plan was saved
     if (j.dimmed !== undefined) syncDim(j.dimmed);
+    if (j.screen_on !== undefined) showPower(j.screen_on);
   } catch (e) { /* server restarting — try again next tick */ }
 }, 20000);
 </script>

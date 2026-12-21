@@ -158,3 +158,27 @@ def fake_history(hours, now):
             "obs_dir": h.get("wind_direction_10m"),
         }
     return out
+
+
+def fake_observed(name, since, now):
+    """Readings shaped like wxdash/sources/observed.py returns."""
+    step = {"beach": 360, "buoy": 1800, "air": 3600, "tide": 360, "events": 22356}[name]
+    out = {}
+    for t in range(since - since % step + (3060 if name == "air" else 0), now, step):
+        d, hr = t / 86400, (t / 3600 - 5) % 24
+        wig = math.sin(t / 1900)
+        wind = 9 + 5 * math.sin(d * 2.1) + 1.5 * wig
+        air = 41 + 6 * math.sin((hr - 9) / 24 * 2 * math.pi)
+        rec = {
+            "beach": {"wind": wind, "gust": wind * 1.35, "dir": (265 + 60 * math.sin(d * 1.4)) % 360, "air": air, "water": 45.5 + 0.4 * wig},
+            "buoy": {"wave": 3.6 + math.sin(d * 1.9), "swell": 3.1 + math.sin(d * 1.9), "swell_period": 9 + 2 * math.sin(d),
+                     "swell_dir": 135.0, "wind_wave": 1.1, "period": 9.5},
+            "air": {"air": air + 1, "feels": air - 5, "wind": wind * .7, "gust": wind, "dir": 280, "rain": 0.0, "sky": "Mostly Cloudy"},
+            "tide": {"level": 2.4 + 2.3 * math.sin(2 * math.pi * t / 44712)},
+            "events": {"ft": 4.7 if t // step % 2 else 0.1, "type": "H" if t // step % 2 else "L"},
+        }[name]
+        out[t] = {k: round(v, 2) if isinstance(v, float) else v for k, v in rec.items()}
+    if name == "events":   # line the highs and lows up with the sine above
+        out = {k * step + step // 2: {"ft": 0.1 if k % 2 else 4.7, "type": "L" if k % 2 else "H"}
+               for k in range(since // step - 2, now // step + 3)}
+    return out

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """wxdash server.
 
-  python3 app.py                 # live data, http://0.0.0.0:8080  (planner at /plan)
+  python3 app.py                 # live data, http://0.0.0.0:8080  (planner at /plan, sessions at /log)
   python3 app.py --demo          # synthetic data, no network needed
   python3 app.py --print         # print the cards to the terminal and exit
 """
@@ -12,6 +12,8 @@ import os
 import socket
 import subprocess
 from datetime import datetime
+from functools import partial
+from math import cos, hypot, radians
 
 import requests
 from flask import Flask, jsonify, request, send_from_directory
@@ -19,6 +21,7 @@ from flask import Flask, jsonify, request, send_from_directory
 from wxdash import display
 from wxdash.activities import REGISTRY
 from wxdash.engine import Engine, load_config
+from wxdash.sessions import ObsLog, SessionError, Sessions, run_collector
 from wxdash.store import Store, ValidationError
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -73,6 +76,36 @@ def create_app(config_path, demo=False, data_path=None):
                      args=(lambda: store.load()["display"].get("on_hours"), lambda: engine().tz, demo),
                      kwargs={"get_bright": lambda: store.load()["display"]["bright"]}).start()
 
+    # Session log: rolling day of measurements + the sessions saved from it
+    data_dir = os.path.dirname(os.path.abspath(store.path))
+
+    def fetchers():
+        from wxdash.demo import fake_observed
+        from wxdash.sources import history, observed
+
+        def live(name, since, now):
+            e = engine()
+            cfg, http = e.cfg, e.session
+            if name == "beach":
+                return observed.fetch_beach(cfg.get("beach_station", "SDHN4"), since, http)
+            if name == "buoy":
+                return observed.fetch_buoy(str(cfg.get("wave_buoy", "44065")), since, http)
+            if name == "air":
+                home = e._place(cfg.get("home", "home"))
+                sid = cfg.get("obs_station") or history.find_station(home["lat"], home["lon"], http)[0]
+                return observed.fetch_air(sid, since, http)
+            tide = str(cfg.get("tide_station", "8531680"))
+            get = observed.fetch_tide if name == "tide" else observed.fetch_tide_events
+            return get(tide, since, now, http)
+
+        return {n: partial(fake_observed if demo else live, n) for n in ("beach", "buoy", "air", "tide", "events")}
+
+    sessions = Sessions(os.path.join(data_dir, "sessions.json"),
+                        ObsLog(os.path.join(data_dir, "observations.json"), fetchers(),
+                               int(engine().cfg.get("record_window_hours", 24))),
+                        lambda key: engine()._place(key))
+    threading.Thread(target=run_collector, args=(lambda: sessions,), daemon=True).start()
+
     def power_state():
         st = display.state()
         if demo:
@@ -93,6 +126,10 @@ def create_app(config_path, demo=False, data_path=None):
     @app.get("/plan")
     def planner_page():
         return send_from_directory(os.path.join(HERE, "static"), "plan.html")
+
+    @app.get("/log")
+    def log_page():
+        return send_from_directory(os.path.join(HERE, "static"), "log.html")
 
     # ---------- app icon / home-screen shortcut ----------
     @app.get("/manifest.webmanifest")
@@ -264,6 +301,62 @@ def create_app(config_path, demo=False, data_path=None):
             pass
         return jsonify({**card, "title": f"{QUICK_LABELS.get(kind, kind.title())} check",
                         "forecast_until": last})
+
+    # ---------- session log ----------
+    def record_options(data):
+        """What the record form offers. Only places near home: the stations are local."""
+        e = engine()
+        locs = e.locations(data)
+        home = locs[e.cfg.get("home", "home")]
+
+        def miles(p):
+            return hypot(p["lat"] - home["lat"], (p["lon"] - home["lon"]) * cos(radians(home["lat"]))) * 69
+
+        return {
+            "activities": [{"kind": a["kind"], "label": a["label"],
+                            "location": (data["watches"].get(a["kind"]) or {}).get("location", e.cfg.get("home", "home"))}
+                           for a in sorted(ACTIVITIES, key=lambda a: a["kind"] == "spectator")],
+            "places": [{"key": k, "name": v.get("name", k)} for k, v in locs.items() if miles(v) <= 30],
+            "window_hours": sessions.obs.window_h,
+        }
+
+    @app.get("/api/sessions")
+    def list_sessions():
+        try:
+            rows = sessions.all()
+        except ValueError:
+            return err("The saved sessions file (data/sessions.json) can't be read", 500)
+        return jsonify({"sessions": rows, "options": record_options(store.load()), "demo": demo,
+                        "collected_at": sessions.obs.collected_at, "errors": sessions.obs.errors})
+
+    @app.get("/api/sessions/options")
+    def session_options():
+        return jsonify(record_options(store.load()))
+
+    @app.post("/api/sessions")
+    def record_session():
+        try:
+            sessions.obs.collect(max_age=300)
+            return jsonify(sessions.record(body(), set(REGISTRY)))
+        except SessionError as ex:
+            return err(str(ex))
+        except ValueError:
+            return err("The saved sessions file (data/sessions.json) can't be read", 500)
+
+    @app.put("/api/sessions/<sid>")
+    def session_notes(sid):
+        try:
+            return jsonify(sessions.set_notes(sid, body().get("notes")))
+        except KeyError:
+            return err("Session not found", 404)
+
+    @app.delete("/api/sessions/<sid>")
+    def delete_session(sid):
+        try:
+            sessions.delete(sid)
+            return jsonify({"ok": True})
+        except KeyError:
+            return err("Session not found", 404)
 
     # ---------- display power ----------
     @app.get("/api/display")

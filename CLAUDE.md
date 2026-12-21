@@ -82,7 +82,24 @@ Activity-aware hourly weather dashboard. Owner: Doug. Built in a claude.ai sessi
 - Note: Open-Meteo suffixes daily keys per model (sunrise_ncep_…) when several models
   are requested; blend.py handles that (sunrise/sunset were blank before 2026-10-26).
 
+## Session log (`/log`, "Sessions")
+- Doug records what conditions *actually were* for a surf session etc., then adds notes and
+  compares sessions on his phone or computer. Measurements only, never forecast values.
+- `wxdash/sources/observed.py` fetches raw timestamped readings: beach = NDBC SDHN4 (wind, air,
+  water, 6 min), buoy = NDBC 44065 (waves/swell, ~30 min), air = nearest NWS station (sky, rain,
+  temp), tide = CO-OPS measured water level + predicted high/low times.
+- `wxdash/sessions.py`: `ObsLog` tops up `data/observations.json` every 15 min and drops readings
+  older than `record_window_hours` (24, by request) + room for the session's own length.
+  `Sessions` copies a range into `data/sessions.json` (permanent, gitignored). Late readings are
+  merged in for 3 h after a session ends (`settling`). A damaged sessions file raises instead
+  of being overwritten.
+- Record from the dashboard ("● Record" pop-up, 15-min steps) or from `/log`. Places more than
+  30 miles from home aren't offered, because the stations are local.
+- Checked with sample files in the real formats; not yet verified live from the Pi.
+
 ## Screen power
+- Dashboard buttons: the Pi's own browser (127.0.0.1, `KIOSK`) shows only Screen off; on phones
+  and computers there's also Screen on. Only the kiosk page idle-dims and swallows the wake tap.
 - `wxdash/display.py` runs `wlopm --on/--off '*'` (DPMS on labwc; install.sh apt-installs wlopm).
 - **Tap-to-wake does NOT work on this panel** (tested 2026-10-25 with deploy/screen-test.sh):
   in DPMS standby the Corsair re-enumerates its USB touch controller ("wch.cn TouchScreen",

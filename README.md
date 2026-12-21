@@ -82,6 +82,9 @@ Open **`http://weatherdash.local:8080/plan`** from any computer or phone on your
   beach faces so wind and swell can be judged.
 
 Plans are saved in `data/plans.json` on the Pi (not in git, so updates never touch them).
+
+**Sessions** (`/log`): within 24 hours of a surf session or other activity, record the measured
+conditions for that time range, add notes, and compare sessions later. Saved in `data/sessions.json`.
 `config.yaml` still holds built-in places, model settings and scoring rules.
 
 ## Raspberry Pi setup (Pi OS Bookworm/Trixie, labwc desktop)
