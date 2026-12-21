@@ -127,7 +127,7 @@ def _range(rows, key):
 
 
 def tide_stage(events, a, b):
-    """({"stage": "high to mid", "direction": "outgoing"}) for a session from a to b.
+    """({"stage": "high to mid", "direction": "falling"}) for a session from a to b.
 
     Works from the predicted highs and lows either side, so wind pushing the water level
     up or down doesn't shift the stage. Low/high = bottom/top 30% of that tide's range,
@@ -141,7 +141,7 @@ def tide_stage(events, a, b):
                 up = (1 - math.cos(math.pi * (t - p["t"]) / (n["t"] - p["t"]))) / 2
                 frac = up if n["type"] == "H" else 1 - up
                 return ("low" if frac < 0.3 else "high" if frac > 0.7 else "mid",
-                        "incoming" if n["type"] == "H" else "outgoing")
+                        "rising" if n["type"] == "H" else "falling")
         return None
 
     edge = min(600, (b - a) // 4)        # a turn in the first or last few minutes doesn't count
@@ -187,7 +187,7 @@ def summarize(readings, kind, place, start, end):
         elif len(ev) > 1:                # short session or single reading: go by the next high/low
             nxt = next((e for e in ev if e["t"] > readings["tide"][0]["t"]), None)
             tide["trend"] = None if not nxt else "rising" if nxt["type"] == "H" else "falling"
-        tide["direction"] = {"rising": "incoming", "falling": "outgoing"}.get(tide.get("trend"))
+        tide["direction"] = tide.get("trend")
         tide.update(tide_stage(ev, start, end))
     skies = [r["sky"] for r in air if r.get("sky")]
     rain = _range(air, "rain")
