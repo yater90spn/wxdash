@@ -197,6 +197,14 @@ function compare() {
   $("#cmp").scrollIntoView({behavior: "smooth"});
 }
 
+// The Pi still has the readings for recent sessions, so those can be recorded again; notes can't.
+function deleteText(s) {
+  const until = s.end + D.options.window_hours * 3600;
+  if (Date.now() / 1000 < until)
+    return `Delete this session?\n\nYou can record it again until ${date(until)} at ${time(until)}, because the weather data is kept for ${D.options.window_text}.${s.notes ? " Your notes will be lost." : ""}`;
+  return `Delete this session?\n\nIt's more than ${D.options.window_text} old, so its weather data${s.notes ? " and your notes" : ""} can't be brought back.`;
+}
+
 // ---------- record form ----------
 const hhmm = d => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -237,7 +245,7 @@ $("#list").onclick = async e => {
     else if (hit("edit")) { EDIT = id; render(); $("#ed").focus(); }
     else if (hit("cancel")) { EDIT = null; render(); }
     else if (hit("save")) { const n = $("#ed").value; await api("PUT", `/api/sessions/${id}`, {notes: n}); EDIT = null; await load(); }
-    else if (hit("del") && confirm("Delete this session? Its data can't be brought back.")) { await api("DELETE", `/api/sessions/${id}`); PICKED.delete(id); $("#cmp").hidden = true; await load(); }
+    else if (hit("del") && confirm(deleteText(s))) { await api("DELETE", `/api/sessions/${id}`); PICKED.delete(id); $("#cmp").hidden = true; await load(); }
   } catch (ex) { alert(ex.message); }
 };
 $("#list").addEventListener("toggle", e => { const id = e.target.closest(".s").dataset.id; e.target.open ? OPENED.add(id) : OPENED.delete(id); }, true);
