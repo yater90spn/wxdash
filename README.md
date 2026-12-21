@@ -83,7 +83,7 @@ Open **`http://weatherdash.local:8080/plan`** from any computer or phone on your
 
 Plans are saved in `data/plans.json` on the Pi (not in git, so updates never touch them).
 
-**Sessions** (`/log`): within 24 hours of a surf session or other activity, record the measured
+**Sessions** (`/log`): within 7 days of a surf session or other activity, record the measured
 conditions for that time range, add notes, and compare sessions later. Saved in `data/sessions.json`.
 `config.yaml` still holds built-in places, model settings and scoring rules.
 

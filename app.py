@@ -21,7 +21,7 @@ from flask import Flask, jsonify, request, send_from_directory
 from wxdash import display
 from wxdash.activities import REGISTRY
 from wxdash.engine import Engine, load_config
-from wxdash.sessions import ObsLog, SessionError, Sessions, run_collector
+from wxdash.sessions import ObsLog, SessionError, Sessions, run_collector, window_text
 from wxdash.store import Store, ValidationError
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -317,7 +317,7 @@ def create_app(config_path, demo=False, data_path=None):
                             "location": (data["watches"].get(a["kind"]) or {}).get("location", e.cfg.get("home", "home"))}
                            for a in sorted(ACTIVITIES, key=lambda a: a["kind"] == "spectator")],
             "places": [{"key": k, "name": v.get("name", k)} for k, v in locs.items() if miles(v) <= 30],
-            "window_hours": sessions.obs.window_h,
+            "window_hours": sessions.obs.window_h, "window_text": window_text(sessions.obs.window_h),
         }
 
     @app.get("/api/sessions")

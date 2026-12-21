@@ -98,12 +98,21 @@ def fetch_buoy(buoy, since, session=None):
 
 def fetch_air(station, since, session=None, timeout=20):
     s = session or requests
-    r = s.get(f"{NWS}/stations/{station}/observations", timeout=timeout,
-              params={"start": datetime.fromtimestamp(since, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
-              headers={"User-Agent": UA, "Accept": "application/geo+json"})
-    r.raise_for_status()
+    iso = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    features, end = [], None
+    for _ in range(6):      # newest first, at most 500 per reply; page back until `since`
+        r = s.get(f"{NWS}/stations/{station}/observations", timeout=timeout,
+                  params={"start": iso(since), **({"end": iso(end)} if end else {})},
+                  headers={"User-Agent": UA, "Accept": "application/geo+json"})
+        r.raise_for_status()
+        page = r.json().get("features", [])
+        features += page
+        if len(page) < 500:
+            break
+        end = min(int(datetime.fromisoformat(f["properties"]["timestamp"].replace("Z", "+00:00")).timestamp())
+                  for f in page) - 1
     out = {}
-    for f in r.json().get("features", []):
+    for f in features:
         p = f.get("properties", {})
         try:
             ts = int(datetime.fromisoformat(p["timestamp"].replace("Z", "+00:00")).timestamp())

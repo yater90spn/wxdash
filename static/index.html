@@ -492,7 +492,7 @@ function openCheck(kind) {
 })();
 
 // ---------- record a session ----------
-// Saves the measured conditions for a time range in the last day; notes are added on /log.
+// Saves the measured conditions for a recent time range; notes are added on /log.
 const REC = {open: false, opt: null, act: null, place: null, start: 0, end: 0, timer: null};
 const MIN = 60000;
 const recTime = t => new Date(t).toLocaleString("en-US", {weekday: "short", hour: "numeric", minute: "2-digit"}).replace(",", "");
@@ -502,7 +502,7 @@ function renderRec() {
   document.getElementById("recPlaces").innerHTML = REC.opt.places.map(p => chip(p.key === REC.place, p.key, p.name)).join("");
   document.getElementById("recStart").textContent = recTime(REC.start);
   document.getElementById("recEnd").textContent = recTime(REC.end);
-  document.getElementById("recSub").textContent = `Saves the measured conditions. You have ${REC.opt.window_hours} hours after a session to record it.`;
+  document.getElementById("recSub").textContent = `Saves the measured conditions. You have ${REC.opt.window_text} after a session to record it.`;
 }
 function recSay(msg, bad) { const m = document.getElementById("recMsg"); m.textContent = msg; m.classList.toggle("bad", !!bad); }
 function closeRec() { document.getElementById("recModal").hidden = true; REC.open = false; clearTimeout(REC.timer); }

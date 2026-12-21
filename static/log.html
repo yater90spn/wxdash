@@ -177,7 +177,7 @@ function render() {
   if (!kinds.includes(FILTER)) FILTER = "";
   $("#filter").innerHTML = kinds.length < 2 ? "" : ["", ...kinds].map(k => `<button type="button" class="chip ${k === FILTER ? "on" : ""}" aria-pressed="${k === FILTER}" data-k="${k}">${k ? esc(label(k)) : "All"}</button>`).join("");
   const rows = D.sessions.filter(s => !FILTER || s.activity === FILTER);
-  $("#list").innerHTML = rows.map(card).join("") || `<div class="panel empty">No sessions yet. After your next one, record it here or on the dashboard within ${D.options.window_hours} hours.</div>`;
+  $("#list").innerHTML = rows.map(card).join("") || `<div class="panel empty">No sessions yet. After your next one, record it here or on the dashboard within ${D.options.window_text}.</div>`;
   $("#foot").textContent = "Waves are measured at the New York Harbor buoy, about 15 miles offshore, so size at the beach will differ. Wind and water for surfing and sailing come from the Sandy Hook station.";
   const errs = Object.keys(D.errors || {});
   $("#err").textContent = errs.length ? `Not updating right now: ${errs.map(e => ({beach: "Sandy Hook station", buoy: "wave buoy", air: "weather station", tide: "tide gauge", events: "high/low tide times"}[e])).join(", ")}.` : "";
@@ -209,7 +209,7 @@ function openForm() {
     days.push(`<option value="${ymd(d)}">${i === 0 ? "Today" : i === 1 ? "Yesterday" : d.toLocaleDateString("en-US", {weekday: "long"})}, ${d.toLocaleDateString("en-US", {month: "short", day: "numeric"})}</option>`); }
   $("#day").innerHTML = days.join(""); $("#day").value = ymd(start);
   $("#t1").value = hhmm(start); $("#t2").value = hhmm(end); $("#notes").value = ""; $("#recErr").textContent = "";
-  $("#recHelp").textContent = `Saves the measured conditions for that time. You have ${o.window_hours} hours after a session to record it.`;
+  $("#recHelp").textContent = `Saves the measured conditions for that time. You have ${o.window_text} after a session to record it.`;
   $("#recForm").hidden = false; $("#recOpen").hidden = true;
 }
 function closeForm() { $("#recForm").hidden = true; $("#recOpen").hidden = false; if (location.hash) history.replaceState(null, "", "/log"); }

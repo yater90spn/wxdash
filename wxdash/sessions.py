@@ -28,6 +28,10 @@ SOURCES = ("beach", "buoy", "air", "tide")
 WATER = ("surf", "sailing")
 
 
+def window_text(hours):
+    return f"{hours // 24} days" if hours >= 48 and hours % 24 == 0 else f"{hours} hours"
+
+
 class SessionError(ValueError):
     pass
 
@@ -206,7 +210,7 @@ class Sessions:
         if b > now + 60:
             raise SessionError("That session hasn't finished yet")
         if b < now - self.obs.window_h * 3600:
-            raise SessionError(f"Only the last {self.obs.window_h} hours are kept, and that session ended before then")
+            raise SessionError(f"Only the last {window_text(self.obs.window_h)} are kept, and that session ended before then")
         key = req.get("location") or "home"
         try:
             place = self.get_place(key)

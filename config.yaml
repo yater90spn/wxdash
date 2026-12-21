@@ -10,7 +10,7 @@ history_hours: 24          # past hours on the strip: actual (NWS station) vs fo
 tide_station: "8531680"    # NOAA tide station for the strip's tide curve (Sandy Hook); remove to hide
 
 # Session log: measured conditions kept so a finished session can be recorded (page: /log)
-record_window_hours: 24    # how long after a session you can still record it
+record_window_hours: 168   # how long after a session you can still record it
 beach_station: SDHN4       # NDBC station for beach wind, air and water temp (Sandy Hook)
 wave_buoy: "44065"         # NDBC buoy for measured waves (New York Harbor Entrance)
 

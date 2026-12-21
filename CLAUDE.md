@@ -89,7 +89,7 @@ Activity-aware hourly weather dashboard. Owner: Doug. Built in a claude.ai sessi
   water, 6 min), buoy = NDBC 44065 (waves/swell, ~30 min), air = nearest NWS station (sky, rain,
   temp), tide = CO-OPS measured water level + predicted high/low times.
 - `wxdash/sessions.py`: `ObsLog` tops up `data/observations.json` every 15 min and drops readings
-  older than `record_window_hours` (24, by request) + room for the session's own length.
+  older than `record_window_hours` (168: Doug asked for 24, raised to 7 days so late recordings still work) + room for the session's own length.
   `Sessions` copies a range into `data/sessions.json` (permanent, gitignored). Late readings are
   merged in for 3 h after a session ends (`settling`). A damaged sessions file raises instead
   of being overwritten.
